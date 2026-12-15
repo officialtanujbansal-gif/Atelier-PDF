@@ -1,0 +1,260 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --font-display: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Light Theme: Warm Cream Paper & Dark Ink */
+  --bg-canvas: #FBF6E9;
+  --bg-surface: #FFFDF7;
+  --bg-surface-alt: #F2EBD7;
+  --ink: #1D1D1F;
+  --ink-muted: #5C5850;
+  --border-ink: rgba(29, 29, 31, 0.12);
+  --shadow-ink: rgba(29, 29, 31, 0.12);
+
+  /* Solid Primary Palette (Light) */
+  --primary-red: #E63946;
+  --primary-red-hover: #CF2B38;
+  --primary-red-ink: #FFFFFF;
+  --primary-red-soft: #FCE4E6;
+
+  --primary-blue: #2B59C3;
+  --primary-blue-hover: #2148A3;
+  --primary-blue-ink: #FFFFFF;
+  --primary-blue-soft: #E3EBFA;
+
+  --primary-yellow: #FFC93C;
+  --primary-yellow-hover: #F0B622;
+  --primary-yellow-ink: #1D1D1F;
+  --primary-yellow-soft: #FFF2C6;
+
+  --focus-ring: #FFC93C;
+  --paper-line: rgba(29, 29, 31, 0.11);
+  --paper-dot: rgba(29, 29, 31, 0.2);
+}
+
+.dark {
+  /* Dark Theme: Calm Chalkboard / Deep Green-Tinted Charcoal */
+  --bg-canvas: #16211D;
+  --bg-surface: #1E2B26;
+  --bg-surface-alt: #121B18;
+  --ink: #E8F0E4;
+  --ink-muted: #A4B5A9;
+  --border-ink: rgba(232, 240, 228, 0.12);
+  --shadow-ink: rgba(0, 0, 0, 0.35);
+
+  /* Solid Comfort Primaries (Dark - WCAG AA) */
+  --primary-red: #C94650;
+  --primary-red-hover: #B63A44;
+  --primary-red-ink: #FFFFFF;
+  --primary-red-soft: #362124;
+
+  --primary-blue: #416CC8;
+  --primary-blue-hover: #355DB4;
+  --primary-blue-ink: #FFFFFF;
+  --primary-blue-soft: #1E2D45;
+
+  --primary-yellow: #DEB44A;
+  --primary-yellow-hover: #CFA338;
+  --primary-yellow-ink: #16211D;
+  --primary-yellow-soft: #332E1E;
+
+  --focus-ring: #DEB44A;
+  --paper-line: rgba(232, 240, 228, 0.11);
+  --paper-dot: rgba(232, 240, 228, 0.18);
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: var(--bg-canvas);
+    color: var(--ink);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Accessible keyboard focus outline */
+  :where(button, a, input, textarea, select, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus-ring) !important;
+    outline-offset: 2px !important;
+  }
+}
+
+/* ============================================================================
+   CLEAN MINIMALIST FLAT PRIMITIVES (No boxy outlines, no hard shadows, no animations)
+   ============================================================================ */
+
+.sketch-panel {
+  position: relative;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-ink);
+}
+
+.sketch-card {
+  position: relative;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-ink);
+  border-radius: 14px;
+}
+
+.sketch-btn {
+  position: relative;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.sketch-btn-sm {
+  position: relative;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.sketch-btn:disabled,
+.sketch-btn-sm:disabled {
+  cursor: not-allowed;
+}
+
+.sketch-input {
+  position: relative;
+  background-color: var(--bg-surface-alt);
+  color: var(--ink);
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.sketch-input:focus {
+  border-color: var(--primary-blue);
+  background-color: var(--bg-surface);
+}
+
+/* Semantic Color Utility Helpers */
+.btn-red {
+  background-color: var(--primary-red);
+  color: var(--primary-red-ink);
+}
+.btn-red:hover:not(:disabled) {
+  background-color: var(--primary-red-hover);
+}
+
+.btn-blue {
+  background-color: var(--primary-blue);
+  color: var(--primary-blue-ink);
+}
+.btn-blue:hover:not(:disabled) {
+  background-color: var(--primary-blue-hover);
+}
+
+.btn-yellow {
+  background-color: var(--primary-yellow);
+  color: var(--primary-yellow-ink);
+}
+.btn-yellow:hover:not(:disabled) {
+  background-color: var(--primary-yellow-hover);
+}
+
+.btn-paper {
+  background-color: transparent;
+  color: var(--ink);
+}
+.btn-paper:hover:not(:disabled) {
+  background-color: var(--bg-surface-alt);
+}
+
+/* Official Google Sign-In Material Button — clean flat styling */
+.gsi-material-button {
+  user-select: none;
+  appearance: none;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-ink);
+  border-radius: 10px;
+  box-sizing: border-box;
+  color: var(--ink);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  height: 44px;
+  letter-spacing: 0.01em;
+  outline: none;
+  padding: 0 20px;
+  position: relative;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.gsi-material-button:hover:not(:disabled) {
+  background-color: var(--bg-surface-alt);
+}
+
+.gsi-material-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.gsi-material-button-content-wrapper {
+  align-items: center;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  width: 100%;
+}
+
+.gsi-material-button-icon {
+  height: 18px;
+  width: 18px;
+  min-width: 18px;
+}
+
+/* Subtle studio scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-ink);
+  border-radius: 999px;
+}
+
+/* Notepad paper patterns driven by CSS tokens */
+.paper-ruled {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 27px,
+    var(--paper-line) 27px,
+    var(--paper-line) 28px
+  );
+  background-position: 0 8px;
+}
+
+.paper-dotted {
+  background-image: radial-gradient(var(--paper-dot) 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+
+.paper-grid {
+  background-image:
+    linear-gradient(to right, var(--paper-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--paper-line) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
