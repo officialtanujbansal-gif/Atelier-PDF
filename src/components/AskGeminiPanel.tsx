@@ -10,6 +10,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import type { GeminiChatMessage, PdfSectionItem } from '../types';
+import { apiUrl } from '../lib/apiBase';
 
 interface AskGeminiPanelProps {
   docName: string;
@@ -122,7 +123,7 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
         .map((s) => `${'  '.repeat(s.level)}- ${s.title} (Page ${s.page})`)
         .join('\n');
 
-      const response = await fetch('/api/gemini/ask', {
+      const response = await fetch(apiUrl('/api/gemini/ask'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
