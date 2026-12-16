@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { FileUp, FilePlus2, Trash2, Crosshair, ListTree, Sparkles } from 'lucide-react';
 import type {
@@ -162,6 +162,7 @@ interface PDFPageItemProps {
   pageNum: number;
   totalPages: number;
   showPageBadge: boolean;
+  singlePageMode?: boolean;
   isBookmarked: boolean;
   bookmarkLabel?: string;
   pageSlideClass?: string;
@@ -197,6 +198,7 @@ const PDFPageItem: React.FC<PDFPageItemProps> = ({
   pageNum,
   totalPages,
   showPageBadge,
+  singlePageMode = false,
   isBookmarked,
   bookmarkLabel,
   sectionDivider,
@@ -362,10 +364,20 @@ const PDFPageItem: React.FC<PDFPageItemProps> = ({
         }
 
         const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-        const scaledVp = page.getViewport({ scale: zoom * dpr });
+        const rawRenderScale = zoom * dpr;
+        const maxCanvasDim = 4096;
+        const maxCanvasPixels = 16_000_000;
+        const rawW = Math.max(1, baseVp.width * rawRenderScale);
+        const rawH = Math.max(1, baseVp.height * rawRenderScale);
+        const dimClamp = Math.min(
+          1,
+          maxCanvasDim / Math.max(rawW, rawH),
+          Math.sqrt(maxCanvasPixels / (rawW * rawH)),
+        );
+        const scaledVp = page.getViewport({ scale: rawRenderScale * dimClamp });
 
-        canvas.width = Math.floor(scaledVp.width);
-        canvas.height = Math.floor(scaledVp.height);
+        canvas.width = Math.max(1, Math.floor(scaledVp.width));
+        canvas.height = Math.max(1, Math.floor(scaledVp.height));
         canvas.style.width = `${Math.floor(baseVp.width * zoom)}px`;
         canvas.style.height = `${Math.floor(baseVp.height * zoom)}px`;
 
@@ -779,12 +791,12 @@ const PDFPageItem: React.FC<PDFPageItemProps> = ({
     <div
       ref={setCombinedRef}
       data-page-number={pageNum}
-      className="flex flex-col items-center"
+      className={`mx-auto flex flex-col items-center ${singlePageMode ? 'my-auto' : ''}`}
     >
       {/* SumatraPDF-Style Auto Section Divider Bar */}
       {sectionDivider && (
         <div
-          style={{ width: `${displayWidth}px`, maxWidth: '100%' }}
+          style={{ width: `${displayWidth}px` }}
           className="mb-3 box-border flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 overflow-hidden rounded-xl border border-[var(--border-ink)] bg-[var(--bg-surface)] px-3 py-2"
         >
           <div className="flex min-w-0 flex-1 basis-[140px] items-center gap-2 overflow-hidden">
@@ -1361,6 +1373,23 @@ export const PDFCanvas: React.FC<PDFCanvasProps> = ({
   const panStartRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(
     null,
   );
+  const prevZoomRef = useRef(zoom);
+  const zoomAnchorRef = useRef<{ clientX: number; clientY: number } | null>(null);
+  const prevScrollBoxRef = useRef<{
+    scrollLeft: number;
+    scrollTop: number;
+    scrollWidth: number;
+    scrollHeight: number;
+    clientWidth: number;
+    clientHeight: number;
+  }>({
+    scrollLeft: 0,
+    scrollTop: 0,
+    scrollWidth: 0,
+    scrollHeight: 0,
+    clientWidth: 0,
+    clientHeight: 0,
+  });
 
   const effectiveTool: ToolMode = spacePressed ? 'hand' : tool;
   const bookmarkSet = useMemo(() => new Set(bookmarkedPages), [bookmarkedPages]);
@@ -1444,11 +1473,88 @@ export const PDFCanvas: React.FC<PDFCanvasProps> = ({
       target = Math.min(wScale, hScale);
     }
 
-    const clamped = Math.max(0.4, Math.min(3.0, Number(target.toFixed(3))));
+    const clamped = Math.max(0.25, Math.min(4.0, Number(target.toFixed(3))));
     if (Math.abs(clamped - zoom) > 0.01) {
       onComputedZoom(clamped);
     }
   }, [fitMode, viewportSize, firstPageSize, pdfDoc, zoom, onComputedZoom]);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const captureScrollBox = () => {
+      prevScrollBoxRef.current = {
+        scrollLeft: el.scrollLeft,
+        scrollTop: el.scrollTop,
+        scrollWidth: el.scrollWidth,
+        scrollHeight: el.scrollHeight,
+        clientWidth: el.clientWidth,
+        clientHeight: el.clientHeight,
+      };
+    };
+    captureScrollBox();
+    el.addEventListener('scroll', captureScrollBox, { passive: true });
+    return () => el.removeEventListener('scroll', captureScrollBox);
+  }, [pdfDoc, scrollMode]);
+
+  useLayoutEffect(() => {
+    const oldZoom = prevZoomRef.current;
+    prevZoomRef.current = zoom;
+    const el = scrollContainerRef.current;
+    const anchor = zoomAnchorRef.current;
+    zoomAnchorRef.current = null;
+    if (!el || !pdfDoc || fitMode !== 'custom' || Math.abs(zoom - oldZoom) < 0.001) {
+      if (el) {
+        prevScrollBoxRef.current = {
+          scrollLeft: el.scrollLeft,
+          scrollTop: el.scrollTop,
+          scrollWidth: el.scrollWidth,
+          scrollHeight: el.scrollHeight,
+          clientWidth: el.clientWidth,
+          clientHeight: el.clientHeight,
+        };
+      }
+      return;
+    }
+
+    const prev = prevScrollBoxRef.current;
+    if (prev.clientWidth <= 0 || prev.scrollWidth <= 0) return;
+
+    const ratio = zoom / oldZoom;
+    const rect = el.getBoundingClientRect();
+    const anchorX = anchor
+      ? Math.max(0, Math.min(el.clientWidth, anchor.clientX - rect.left))
+      : el.clientWidth / 2;
+    const anchorY = anchor
+      ? Math.max(0, Math.min(el.clientHeight, anchor.clientY - rect.top))
+      : el.clientHeight / 2;
+
+    const pad = 28;
+    if (prev.scrollWidth <= prev.clientWidth + 1) {
+      const dxFromCenter = anchorX - prev.clientWidth / 2;
+      el.scrollLeft = Math.max(0, el.scrollWidth / 2 + dxFromCenter * ratio - anchorX);
+    } else {
+      const contentX = prev.scrollLeft + anchorX - pad;
+      el.scrollLeft = Math.max(0, contentX * ratio + pad - anchorX);
+    }
+
+    if (prev.scrollHeight <= prev.clientHeight + 1) {
+      const dyFromCenter = anchorY - prev.clientHeight / 2;
+      el.scrollTop = Math.max(0, el.scrollHeight / 2 + dyFromCenter * ratio - anchorY);
+    } else {
+      const contentY = prev.scrollTop + anchorY - pad;
+      el.scrollTop = Math.max(0, contentY * ratio + pad - anchorY);
+    }
+
+    prevScrollBoxRef.current = {
+      scrollLeft: el.scrollLeft,
+      scrollTop: el.scrollTop,
+      scrollWidth: el.scrollWidth,
+      scrollHeight: el.scrollHeight,
+      clientWidth: el.clientWidth,
+      clientHeight: el.clientHeight,
+    };
+  }, [zoom, pdfDoc, fitMode]);
 
   const onPageCountResolvedRef = useRef(onPageCountResolved);
   const onSectionsExtractedRef = useRef(onSectionsExtracted);
@@ -1606,7 +1712,7 @@ export const PDFCanvas: React.FC<PDFCanvasProps> = ({
     if (!scrollRequest || scrollMode !== 'scroll') return;
     const el = pageRefsMap.current.get(scrollRequest.page);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' });
     }
   }, [scrollRequest, scrollMode]);
 
@@ -1616,9 +1722,23 @@ export const PDFCanvas: React.FC<PDFCanvasProps> = ({
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        const delta = e.deltaY < 0 ? 0.12 : -0.12;
-        const next = Math.max(0.4, Math.min(3.0, Number((zoom + delta).toFixed(2))));
-        onManualZoomChange(next);
+        const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+        const next = Math.max(0.25, Math.min(4.0, Number((zoom * factor).toFixed(2))));
+        if (next !== zoom) {
+          zoomAnchorRef.current = { clientX: e.clientX, clientY: e.clientY };
+          prevScrollBoxRef.current = {
+            scrollLeft: el.scrollLeft,
+            scrollTop: el.scrollTop,
+            scrollWidth: el.scrollWidth,
+            scrollHeight: el.scrollHeight,
+            clientWidth: el.clientWidth,
+            clientHeight: el.clientHeight,
+          };
+          onManualZoomChange(next);
+        }
+      } else if (e.shiftKey && Math.abs(e.deltaY) > 0 && Math.abs(e.deltaX) === 0) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
       }
     };
     el.addEventListener('wheel', onWheel, { passive: false });
@@ -1740,7 +1860,7 @@ export const PDFCanvas: React.FC<PDFCanvasProps> = ({
       onPointerDown={handleContainerPointerDown}
       onPointerMove={handleContainerPointerMove}
       onPointerUp={handleContainerPointerUp}
-      className={`relative flex-1 overflow-auto bg-[var(--bg-surface-alt)] ${
+      className={`relative min-h-0 min-w-0 w-full flex-1 overflow-auto bg-[var(--bg-surface-alt)] ${
         effectiveTool === 'hand'
           ? isPanning
             ? 'cursor-grabbing select-none'
@@ -1748,7 +1868,7 @@ export const PDFCanvas: React.FC<PDFCanvasProps> = ({
           : ''
       }`}
     >
-      <div className="flex min-h-full min-w-full flex-col items-center gap-7 px-7 py-7">
+      <div className="flex min-h-full min-w-full w-fit flex-col gap-7 px-7 py-7">
         {pdfDoc &&
           pagesToRender.map((pNum) => (
             <PDFPageItem
@@ -1761,6 +1881,7 @@ export const PDFCanvas: React.FC<PDFCanvasProps> = ({
               pageNum={pNum}
               totalPages={totalPages}
               showPageBadge={scrollMode === 'scroll'}
+              singlePageMode={scrollMode === 'single'}
               isBookmarked={bookmarkSet.has(pNum)}
               bookmarkLabel={bookmarksByPage?.[pNum]?.label}
               pageSlideClass={singleSlideClass}

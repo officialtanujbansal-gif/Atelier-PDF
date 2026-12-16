@@ -705,7 +705,7 @@ export default function App() {
 
   const handleManualZoomChange = useCallback((nextZoom: number) => {
     setFitMode('custom');
-    setZoom(Math.max(0.4, Math.min(3.0, Number(nextZoom.toFixed(2)))));
+    setZoom(Math.max(0.25, Math.min(4.0, Number(nextZoom.toFixed(2)))));
   }, []);
 
   const handleToggleFullscreen = async () => {
@@ -1425,8 +1425,8 @@ export default function App() {
           <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              disabled={!activePdfBytes}
-              onClick={() => handleManualZoomChange(zoom - 0.15)}
+              disabled={!activePdfBytes || zoom <= 0.25}
+              onClick={() => handleManualZoomChange(zoom - (zoom > 2 ? 0.25 : 0.15))}
               title="Zoom out (Ctrl + Scroll)"
               className="sketch-btn-sm btn-paper p-1 disabled:opacity-35"
             >
@@ -1446,8 +1446,8 @@ export default function App() {
             </button>
             <button
               type="button"
-              disabled={!activePdfBytes}
-              onClick={() => handleManualZoomChange(zoom + 0.15)}
+              disabled={!activePdfBytes || zoom >= 4.0}
+              onClick={() => handleManualZoomChange(zoom + (zoom >= 2 ? 0.25 : 0.15))}
               title="Zoom in (Ctrl + Scroll)"
               className="sketch-btn-sm btn-paper p-1 disabled:opacity-35"
             >
@@ -1733,7 +1733,7 @@ export default function App() {
           </div>
 
           {/* Center Viewport Column */}
-          <div className="relative flex flex-1 flex-col overflow-hidden">
+          <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
             {/* Contextual Tool Parameter Bar */}
             {activePdfBytes &&
               (tool === 'hand' ||

@@ -109,8 +109,8 @@ export async function extractPdfSectionsAndText(
     // continue to auto-heading scan
   }
 
-  // 2. Scan pages for plain text + font-size/heading candidates (capped at 60 pages for speed)
-  const scanLimit = Math.min(numPages, 60);
+  // 2. Scan pages for plain text + font-size/heading candidates (capped at 150 pages for speed)
+  const scanLimit = Math.min(numPages, 150);
   for (let p = 1; p <= scanLimit; p++) {
     if (pdfDoc.loadingTask?.destroyed) break;
     try {

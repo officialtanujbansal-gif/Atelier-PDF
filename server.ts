@@ -197,40 +197,141 @@ async function startServer() {
     res.setHeader('Connection', 'keep-alive');
     res.flushHeaders?.();
 
-    const sendEvent = (payload: Record<string, unknown>) => {
+    const abortController = new AbortController();
+    let clientDisconnected = false;
+    res.on('close', () => {
       if (!res.writableEnded) {
+        clientDisconnected = true;
+        abortController.abort();
+      }
+    });
+
+    const sendEvent = (payload: Record<string, unknown>) => {
+      if (!res.writableEnded && !clientDisconnected) {
         res.write(`data: ${JSON.stringify(payload)}\n\n`);
       }
     };
 
-    try {
-      const stream = await ai.interactions.create({
-        model: 'gemini-4-hydrogen',
-        input: fullPrompt,
-        system_instruction: systemInstruction,
-        generation_config: { thinking_level: 'low' },
-        stream: true,
-        store: false,
+    const heartbeat = setInterval(() => {
+      if (!res.writableEnded && !clientDisconnected) {
+        res.write(': ping\n\n');
+      }
+    }, 3500);
+
+    const isRetryableModelFailure = (err: unknown): boolean => {
+      const raw = (err instanceof Error ? err.message : String(err)).toLowerCase();
+      return (
+        raw.includes('503') ||
+        raw.includes('500') ||
+        raw.includes('429') ||
+        raw.includes('unavailable') ||
+        raw.includes('high demand') ||
+        raw.includes('overloaded') ||
+        raw.includes('resource_exhausted') ||
+        raw.includes('timeout') ||
+        raw.includes('timed out')
+      );
+    };
+
+    const runModelStream = async (model: string, fastFail: boolean): Promise<boolean> => {
+      const params =
+        model === 'gemini-4-hydrogen'
+          ? {
+              model,
+              input: fullPrompt,
+              system_instruction: systemInstruction,
+              generation_config: { thinking_level: 'low' as const },
+              stream: true as const,
+              store: false,
+            }
+          : {
+              model,
+              input: fullPrompt,
+              system_instruction: systemInstruction,
+              stream: true as const,
+              store: false,
+            };
+
+      const stream = await ai.interactions.create(params, {
+        signal: abortController.signal,
+        timeout_ms: fastFail ? 9000 : 30000,
+        ...(fastFail ? { retries: { strategy: 'none' as const } } : {}),
       });
 
       let emittedText = false;
-      for await (const event of stream) {
-        if (event.event_type === 'step.delta' && event.delta.type === 'text' && event.delta.text) {
+      for await (const rawEvent of stream) {
+        if (clientDisconnected) break;
+        const event = rawEvent as unknown as {
+          event_type?: string;
+          delta?: { type?: string; text?: string };
+          error?: { message?: string };
+          interaction?: {
+            outputs?: Array<{ type?: string; text?: string }>;
+          };
+        };
+
+        if (event.event_type === 'error' && event.error?.message) {
+          throw new Error(event.error.message);
+        }
+
+        if (
+          (event.event_type === 'step.delta' || event.event_type === 'content.delta') &&
+          event.delta?.type === 'text' &&
+          event.delta.text
+        ) {
           emittedText = true;
           sendEvent({ delta: event.delta.text });
+        } else if (
+          !emittedText &&
+          event.event_type === 'interaction.completed' &&
+          Array.isArray(event.interaction?.outputs)
+        ) {
+          const fallbackText = event.interaction.outputs
+            .filter((o) => o?.type === 'text' && typeof o.text === 'string' && o.text)
+            .map((o) => o.text as string)
+            .join('');
+          if (fallbackText) {
+            emittedText = true;
+            sendEvent({ delta: fallbackText });
+          }
         }
       }
+      return emittedText;
+    };
 
-      if (!emittedText) {
-        sendEvent({ error: 'Gemini returned an empty response. Please try rephrasing your question.' });
-      } else {
-        sendEvent({ done: true });
+    try {
+      let emittedText = false;
+      try {
+        emittedText = await runModelStream('gemini-4-hydrogen', true);
+      } catch (primaryErr) {
+        if (clientDisconnected) return;
+        if (!isRetryableModelFailure(primaryErr)) {
+          throw primaryErr;
+        }
+        console.warn(
+          'Primary model gemini-4-hydrogen unavailable, falling back to gemini-3.5-flash-lite:',
+          primaryErr instanceof Error ? primaryErr.message : primaryErr,
+        );
+        emittedText = await runModelStream('gemini-3.5-flash-lite', false);
+      }
+
+      if (!clientDisconnected) {
+        if (!emittedText) {
+          sendEvent({
+            error: 'Gemini returned an empty response. Please try rephrasing your question.',
+          });
+        } else {
+          sendEvent({ done: true });
+        }
       }
     } catch (err) {
-      const classified = classifyGeminiError(err);
-      console.error('Ask Gemini error:', err);
-      sendEvent({ error: classified.message, status: classified.status });
+      if (!clientDisconnected) {
+        const classified = classifyGeminiError(err);
+        console.error('Ask Gemini error:', err);
+        sendEvent({ error: classified.message, status: classified.status });
+      }
     } finally {
+      clearInterval(heartbeat);
       if (!res.writableEnded) {
         res.end();
       }
