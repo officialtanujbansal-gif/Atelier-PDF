@@ -1,0 +1,219 @@
+/*
+ * Android / small-screen layer for Atelier PDF.
+ * Loaded only by the Android entry (mobile/main.tsx); the web and Windows builds never see it.
+ * Applies below 1000px wide (phones, small tablets, split-screen). Wider screens keep the desktop layout.
+ * Targets structure (aside / main / header) instead of Tailwind class names, so base edits rarely break it.
+ */
+
+:root {
+  --m-safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --m-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --m-nav-h: 56px;
+}
+
+html,
+body {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- Bottom navigation ---------- */
+.m-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: calc(var(--m-nav-h) + var(--m-safe-bottom));
+  padding-bottom: var(--m-safe-bottom);
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-ink);
+  box-shadow: 0 -2px 0 var(--shadow-ink);
+}
+.m-nav-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font: 600 11px/1 var(--font-sans);
+  letter-spacing: 0.01em;
+}
+.m-nav-icon {
+  width: 22px;
+  height: 22px;
+}
+.m-nav-item[data-active='true'] {
+  color: var(--ink);
+}
+.m-nav-item[data-active='true']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 22%;
+  right: 22%;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--primary-red);
+}
+.m-nav-item:nth-child(2)[data-active='true']::before {
+  background: var(--primary-blue);
+}
+.m-nav-item:nth-child(3)[data-active='true']::before {
+  background: var(--primary-yellow);
+}
+.m-nav-item:nth-child(4)[data-active='true']::before {
+  background: var(--primary-red);
+}
+
+@media (max-width: 1000px) {
+  /* ---------- Frame: real viewport height, safe areas, room for the bottom bar ---------- */
+  body[data-mobile='1'] #root > div {
+    height: 100dvh !important;
+    width: 100% !important;
+    padding-top: var(--m-safe-top);
+  }
+  body[data-mobile='1'][data-workspace='1'] #root > div {
+    padding-bottom: calc(var(--m-nav-h) + var(--m-safe-bottom));
+  }
+
+  /* Toolbar buttons replaced by the bottom bar */
+  body[data-mobile='1'] [data-m-hide] {
+    display: none !important;
+  }
+
+  /* ---------- Top bars: compact and horizontally scrollable instead of clipped ---------- */
+  body[data-mobile='1'] #root header {
+    height: 48px;
+    gap: 8px;
+    padding-left: 10px;
+    padding-right: 10px;
+    overflow: hidden;
+  }
+  /* logo and the Save / Sign in group keep their size; the document title block shrinks and clips */
+  body[data-mobile='1'] #root header > * {
+    flex-shrink: 0;
+  }
+  body[data-mobile='1'] #root header > div:nth-child(2) {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  body[data-mobile='1'] #root header > div:nth-child(2) > span[aria-hidden='true'] {
+    display: none;
+  }
+  body[data-mobile='1'] #root header > div:last-child {
+    gap: 6px;
+  }
+  /* Sign in / Sign out become icon-only so Save always fits */
+  body[data-mobile='1'] #root header > div:last-child > button ~ button {
+    font-size: 0;
+    gap: 0;
+    padding: 8px 9px;
+  }
+  body[data-mobile='1'] #root header > div:last-child > button:first-child {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  body[data-mobile='1'] #root header + div {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  body[data-mobile='1'] #root header + div::-webkit-scrollbar {
+    display: none;
+  }
+  body[data-mobile='1'] #root header + div > * {
+    flex-shrink: 0;
+  }
+
+  /* ---------- Side panels become full-screen sheets ---------- */
+  body[data-mobile='1'] #root aside:has(+ main),
+  body[data-mobile='1'] #root main ~ aside {
+    display: none !important;
+  }
+  body[data-mobile='1'][data-sheet='library'] #root aside:has(+ main),
+  body[data-mobile='1'][data-sheet='notes'] #root main ~ aside,
+  body[data-mobile='1'][data-sheet='ask'] #root main ~ aside {
+    display: flex !important;
+    position: fixed;
+    z-index: 40;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--m-nav-h) + var(--m-safe-bottom));
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    padding-top: var(--m-safe-top);
+    border: 0 !important;
+    background: var(--bg-surface);
+  }
+
+  /* ---------- Tool rail: vertical strip becomes a scrollable bar under the page ---------- */
+  body[data-mobile='1'] #root main {
+    flex-direction: column-reverse;
+  }
+  body[data-mobile='1'] #root main > div:first-child {
+    width: 100% !important;
+    height: 54px;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: flex-start !important;
+    gap: 14px;
+    padding: 0 10px !important;
+    border-right: 0 !important;
+    border-top: 1px solid var(--border-ink);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  body[data-mobile='1'] #root main > div:first-child::-webkit-scrollbar {
+    display: none;
+  }
+  body[data-mobile='1'] #root main > div:first-child div {
+    flex-direction: row !important;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  body[data-mobile='1'] #root main > div:first-child [class*='h-px'] {
+    width: 1px !important;
+    height: 26px !important;
+    margin: 0 4px !important;
+  }
+  body[data-mobile='1'] #root main > div:first-child button {
+    flex-shrink: 0;
+  }
+
+  /* ---------- Touch comfort ---------- */
+  body[data-mobile='1'] #root button,
+  body[data-mobile='1'] #root select,
+  body[data-mobile='1'] #root input:not([type='range']):not([type='checkbox']) {
+    min-height: 36px;
+  }
+  body[data-mobile='1'] #root input,
+  body[data-mobile='1'] #root textarea,
+  body[data-mobile='1'] #root select {
+    font-size: 16px; /* stops Android from zooming the page when a field is focused */
+  }
+}
+
+/* Narrow phones: no room for the document title in the header (it is shown in the reader itself) */
+@media (max-width: 430px) {
+  body[data-mobile='1'] #root header > div:nth-child(2) {
+    display: none;
+  }
+  body[data-mobile='1'] #root header {
+    justify-content: space-between;
+  }
+}

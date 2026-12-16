@@ -6,6 +6,11 @@ on:
       tag:
         description: Release tag to attach the built files to
         default: v1.0.0
+      platform:
+        description: What to build
+        type: choice
+        options: [all, android, windows]
+        default: all
   push:
     tags: ['v*']
 
@@ -18,6 +23,7 @@ env:
 
 jobs:
   windows:
+    if: github.event.inputs.platform != 'android'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +47,7 @@ jobs:
           files: release/*.exe
 
   android:
+    if: github.event.inputs.platform != 'windows'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
