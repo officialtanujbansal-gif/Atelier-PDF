@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: 24
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
+      - run: bun install
       - run: bun run electron:build
       - uses: actions/upload-artifact@v4
         with:
@@ -55,7 +55,7 @@ jobs:
         with:
           packages: ''
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
+      - run: bun install
       - run: bun run android:sync
       - name: Build APK
         working-directory: android
