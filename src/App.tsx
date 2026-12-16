@@ -87,6 +87,7 @@ import { AskGeminiPanel } from './components/AskGeminiPanel';
 import { SignedOutScreen } from './components/SignedOutScreen';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { SketchThemeToggle } from './components/SketchThemeToggle';
+import { subscribeToNativeFiles } from './lib/nativeFileOpen';
 
 // Three solid primary colors + Ink
 const TOOL_COLORS = [
@@ -493,6 +494,22 @@ export default function App() {
       );
     }
   };
+
+  // Files opened from the OS ("Open with", double-click, Share) in the Windows/Android apps.
+  const handleLocalFilePickedRef = useRef(handleLocalFilePicked);
+  handleLocalFilePickedRef.current = handleLocalFilePicked;
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
+  useEffect(
+    () =>
+      subscribeToNativeFiles(
+        (file) => {
+          void handleLocalFilePickedRef.current(file);
+        },
+        (message) => showToastRef.current(message),
+      ),
+    [],
+  );
 
   const handleCreateBlankPdf = async () => {
     setShowLanding(false);

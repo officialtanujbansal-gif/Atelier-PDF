@@ -1,0 +1,8 @@
+{
+  "appId": "com.atelier.pdf",
+  "appName": "Atelier PDF",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}
