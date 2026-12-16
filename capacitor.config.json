@@ -1,7 +1,7 @@
 {
   "appId": "com.atelier.pdf",
   "appName": "Atelier PDF",
-  "webDir": "dist",
+  "webDir": "dist-mobile",
   "android": {
     "allowMixedContent": false
   }
