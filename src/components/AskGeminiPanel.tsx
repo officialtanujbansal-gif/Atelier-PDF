@@ -8,9 +8,19 @@ import {
   BookOpen,
   ListChecks,
   AlertCircle,
+  KeyRound,
+  ExternalLink,
 } from 'lucide-react';
 import type { GeminiChatMessage, PdfSectionItem } from '../types';
 import { apiUrl } from '../lib/apiBase';
+import {
+  GEMINI_KEY_URL,
+  clearGeminiKey,
+  getStoredGeminiKey,
+  saveGeminiKey,
+  streamGeminiDirect,
+  useDirectGemini,
+} from '../lib/geminiDirect';
 
 interface AskGeminiPanelProps {
   docName: string;
@@ -62,6 +72,12 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  // Windows/Android apps have no server: each person uses their own Gemini API key.
+  const direct = useDirectGemini();
+  const [apiKey, setApiKey] = useState<string>(() => (direct ? getStoredGeminiKey() : ''));
+  const [keyDraft, setKeyDraft] = useState('');
+  const [editingKey, setEditingKey] = useState(false);
+  const needsKey = direct && (!apiKey || editingKey);
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -123,21 +139,34 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
         .map((s) => `${'  '.repeat(s.level)}- ${s.title} (Page ${s.page})`)
         .join('\n');
 
+      const requestBody = {
+        question: trimmed,
+        docName: hasDocument ? docName : '',
+        currentPage: hasDocument ? currentPage : null,
+        totalPages: hasDocument ? totalPages : null,
+        activeSection: activeSection ? `${activeSection.title} (Page ${activeSection.page})` : '',
+        outlineSummary,
+        pageText: hasDocument ? pageTexts[currentPage] || '' : '',
+        docExcerpt: hasDocument ? buildDocExcerpt() : '',
+        history: historyPayload,
+      };
+
+      if (direct) {
+        let accumulatedDirect = '';
+        await streamGeminiDirect(requestBody, apiKey, controller.signal, (delta) => {
+          accumulatedDirect += delta;
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantId ? { ...m, text: accumulatedDirect } : m)),
+          );
+        });
+        return;
+      }
+
       const response = await fetch(apiUrl('/api/gemini/ask'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({
-          question: trimmed,
-          docName: hasDocument ? docName : '',
-          currentPage: hasDocument ? currentPage : null,
-          totalPages: hasDocument ? totalPages : null,
-          activeSection: activeSection ? `${activeSection.title} (Page ${activeSection.page})` : '',
-          outlineSummary,
-          pageText: hasDocument ? pageTexts[currentPage] || '' : '',
-          docExcerpt: hasDocument ? buildDocExcerpt() : '',
-          history: historyPayload,
-        }),
+        body: JSON.stringify(requestBody),
       });
 
       const contentType = response.headers.get('content-type') || '';
@@ -241,6 +270,21 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
           </p>
         </div>
 
+        {direct && apiKey && !editingKey && (
+          <button
+            type="button"
+            onClick={() => {
+              setKeyDraft('');
+              setEditingKey(true);
+            }}
+            title="Change Gemini API key"
+            className="sketch-btn-sm btn-paper mr-1.5 inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
+          >
+            <KeyRound className="h-3 w-3" />
+            Change key
+          </button>
+        )}
+
         {messages.length > 0 && (
           <button
             type="button"
@@ -257,8 +301,81 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
         )}
       </div>
 
+      {needsKey && (
+        <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-5 py-6 text-center">
+          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--primary-yellow)] text-[var(--primary-yellow-ink)]">
+            <KeyRound className="h-5 w-5" />
+          </div>
+          <p className="font-display text-sm font-bold text-[var(--ink)]">Add your Gemini key</p>
+          <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[var(--ink-muted)]">
+            Ask Gemini uses your own Google account. Create a free key, paste it here once, and it
+            stays on this device. It is only ever sent to Google.
+          </p>
+          <a
+            href={GEMINI_KEY_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="sketch-btn-sm btn-blue mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold"
+          >
+            Get a free key
+            <ExternalLink className="h-3 w-3" />
+          </a>
+          <form
+            className="mt-4 flex w-full max-w-xs flex-col gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const trimmedKey = keyDraft.trim();
+              if (!trimmedKey) return;
+              saveGeminiKey(trimmedKey);
+              setApiKey(trimmedKey);
+              setKeyDraft('');
+              setEditingKey(false);
+            }}
+          >
+            <input
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={keyDraft}
+              onChange={(e) => setKeyDraft(e.target.value)}
+              placeholder="Paste your Gemini API key"
+              className="sketch-input px-3 py-2 text-xs font-medium outline-none"
+            />
+            <button
+              type="submit"
+              disabled={!keyDraft.trim()}
+              className="sketch-btn btn-red px-3 py-2 text-xs font-bold disabled:opacity-40"
+            >
+              Save key
+            </button>
+            {apiKey && (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingKey(false)}
+                  className="sketch-btn-sm btn-paper flex-1 px-2 py-1.5 text-[11px] font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearGeminiKey();
+                    setApiKey('');
+                    setEditingKey(false);
+                  }}
+                  className="sketch-btn-sm btn-paper flex-1 px-2 py-1.5 text-[11px] font-semibold"
+                >
+                  Remove key
+                </button>
+              </div>
+            )}
+          </form>
+        </div>
+      )}
+
       {/* Quick PDF Action Buttons */}
-      {hasDocument && (
+      {!needsKey && hasDocument && (
         <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-ink)] bg-[var(--bg-canvas)] px-3 py-2.5">
           {QUICK_PROMPTS.map((q) => {
             const Icon = q.icon;
@@ -279,6 +396,7 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
       )}
 
       {/* Message Stream */}
+      {!needsKey && (
       <div className="flex-1 space-y-3.5 overflow-y-auto px-4 py-4">
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center px-3 text-center">
@@ -349,8 +467,10 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
         )}
         <div ref={scrollEndRef} />
       </div>
+      )}
 
       {/* Composer */}
+      {!needsKey && (
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -384,6 +504,7 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
           </button>
         </div>
       </form>
+      )}
     </div>
   );
 };

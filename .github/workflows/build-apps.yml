@@ -9,8 +9,7 @@ permissions:
   contents: write
 
 env:
-  # URL of your deployed Atelier PDF server (the one running server.ts), so "Ask Gemini" works in the apps.
-  # Set it under Settings > Secrets and variables > Actions > Variables.
+  # Optional: URL of a hosted Atelier PDF server. Leave unset and the apps ask each user for their own Gemini key.
   VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
 
 jobs:
