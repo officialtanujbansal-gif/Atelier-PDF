@@ -86,8 +86,7 @@
             "x64"
           ]
         }
-      ],
-      "artifactName": "Atelier-PDF-${version}-${arch}-${target}.${ext}"
+      ]
     },
     "nsis": {
       "oneClick": false,
@@ -95,7 +94,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Atelier PDF"
+      "shortcutName": "Atelier PDF",
+      "artifactName": "Atelier-PDF-Setup.exe"
     },
     "fileAssociations": [
       {
@@ -123,6 +123,9 @@
         "description": "Markdown Document",
         "role": "Viewer"
       }
-    ]
+    ],
+    "portable": {
+      "artifactName": "Atelier-PDF-Portable.exe"
+    }
   }
 }

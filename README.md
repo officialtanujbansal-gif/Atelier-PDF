@@ -2,6 +2,19 @@
 
 Minimalist PDF reader, editor and studio notepad.
 
+## Download
+
+| Platform | Download |
+| --- | --- |
+| Windows installer (recommended) | [Atelier-PDF-Setup.exe](https://github.com/officialtanujbansal-gif/Atelier-PDF/releases/latest/download/Atelier-PDF-Setup.exe) |
+| Windows portable (no install) | [Atelier-PDF-Portable.exe](https://github.com/officialtanujbansal-gif/Atelier-PDF/releases/latest/download/Atelier-PDF-Portable.exe) |
+| Android | [Atelier-PDF-android.apk](https://github.com/officialtanujbansal-gif/Atelier-PDF/releases/latest/download/Atelier-PDF-android.apk) |
+
+All releases: https://github.com/officialtanujbansal-gif/Atelier-PDF/releases
+
+These links work once a release exists: push a tag like `v1.0.0` and the build workflow attaches the files automatically.
+On Android, allow "install unknown apps" for your browser/file manager to install the APK.
+
 ## Web / AI Studio
 
 ```
@@ -29,7 +42,7 @@ The `.exe` installer / portable build and the Android `.apk` appear as run artif
 
 ### Build locally
 
-Windows (run on Windows): `bun run electron:build` → `release/Atelier-PDF-1.0.0-x64-nsis.exe`
+Windows (run on Windows): `bun run electron:build` → `release/Atelier-PDF-Setup.exe`
 
 Android (needs JDK 21 and the Android SDK, Capacitor CLI needs Node 24): `bun run android:apk`
 → `android/app/build/outputs/apk/debug/app-debug.apk`. Enable "install unknown apps" to sideload it.
