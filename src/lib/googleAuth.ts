@@ -13,8 +13,8 @@ export const SCOPES = [
   'https://www.googleapis.com/auth/drive.readonly',
 ];
 
-const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
-const auth = getAuth(app);
+export const firebaseApp = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
+const auth = getAuth(firebaseApp);
 
 const provider = new GoogleAuthProvider();
 for (const scope of SCOPES) {

@@ -30,11 +30,11 @@ The same web app is packaged with Electron (Windows) and Capacitor (Android).
 Both register Atelier PDF as a handler for PDFs (plus DOCX, TXT, MD, images on Android), so it
 shows up in **Open with** / the share sheet, and the chosen file opens straight in the reader.
 
-**Ask Gemini in the apps** needs no server. The first time you open it, the app asks for your own free
-Gemini API key (create one with your Google account at https://aistudio.google.com/apikey). The key is saved
-only on your device and sent straight to Google. The web version keeps using the server and `GEMINI_API_KEY`.
-Optional: if you do host the server, build the apps with `VITE_API_BASE_URL=https://your-server.example` and they will use it instead
-(add your app origins to `ALLOWED_ORIGINS` on the server if needed).
+**Ask Gemini in the apps** needs no server and no key from you. It uses Firebase AI Logic with the Firebase project
+in `firebase-applet-config.json`, so enable it once: Firebase console → Build → AI Logic → Get started → Gemini Developer API
+(free, no billing). Everyone using the apps shares that project's free Gemini quota. Anyone who hits the limit can tap
+**Use own key** in the Ask Gemini panel and paste their own free key from https://aistudio.google.com/apikey
+(stored only on their device). The web version keeps using the server and `GEMINI_API_KEY`.
 
 ### Get the installers (easiest)
 
@@ -52,6 +52,6 @@ Android (needs JDK 21 and the Android SDK, Capacitor CLI needs Node 24): `bun ru
 Try the desktop shell without packaging: `bun run electron:dev`.
 
 ### Notes
-- Google Drive sign-in uses a Firebase popup, which may not work from the app shells (their origins are not Firebase-authorized web domains). Opening and editing local files, the library, notes and Ask Gemini (with your own key) work without signing in.
+- Google Drive sign-in uses a Firebase popup, which may not work from the app shells (their origins are not Firebase-authorized web domains). Opening and editing local files, the library, notes and Ask Gemini work without signing in.
 - The debug-signed APK installs fine for personal use. For Play Store, create a release keystore and build `assembleRelease`.
 - The Windows installer is unsigned, so SmartScreen may warn on first run.
