@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { GeminiChatMessage, PdfSectionItem } from '../types';
 import { apiUrl } from '../lib/apiBase';
+import { streamGeminiFirebase } from '../lib/geminiFirebase';
 import {
   GEMINI_KEY_URL,
   clearGeminiKey,
@@ -77,7 +78,7 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
   const [apiKey, setApiKey] = useState<string>(() => (direct ? getStoredGeminiKey() : ''));
   const [keyDraft, setKeyDraft] = useState('');
   const [editingKey, setEditingKey] = useState(false);
-  const needsKey = direct && (!apiKey || editingKey);
+  const needsKey = direct && editingKey;
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -153,12 +154,18 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
 
       if (direct) {
         let accumulatedDirect = '';
-        await streamGeminiDirect(requestBody, apiKey, controller.signal, (delta) => {
+        const onDelta = (delta: string) => {
           accumulatedDirect += delta;
           setMessages((prev) =>
             prev.map((m) => (m.id === assistantId ? { ...m, text: accumulatedDirect } : m)),
           );
-        });
+        };
+        // Own key if the user added one, otherwise Firebase AI Logic (no key needed).
+        if (apiKey) {
+          await streamGeminiDirect(requestBody, apiKey, controller.signal, onDelta);
+        } else {
+          await streamGeminiFirebase(requestBody, controller.signal, onDelta);
+        }
         return;
       }
 
@@ -270,18 +277,18 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
           </p>
         </div>
 
-        {direct && apiKey && !editingKey && (
+        {direct && !editingKey && (
           <button
             type="button"
             onClick={() => {
               setKeyDraft('');
               setEditingKey(true);
             }}
-            title="Change Gemini API key"
+            title={apiKey ? 'Change Gemini API key' : 'Use your own Gemini API key'}
             className="sketch-btn-sm btn-paper mr-1.5 inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
           >
             <KeyRound className="h-3 w-3" />
-            Change key
+            {apiKey ? 'Change key' : 'Use own key'}
           </button>
         )}
 
@@ -306,10 +313,10 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
           <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--primary-yellow)] text-[var(--primary-yellow-ink)]">
             <KeyRound className="h-5 w-5" />
           </div>
-          <p className="font-display text-sm font-bold text-[var(--ink)]">Add your Gemini key</p>
+          <p className="font-display text-sm font-bold text-[var(--ink)]">Use your own Gemini key</p>
           <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[var(--ink-muted)]">
-            Ask Gemini uses your own Google account. Create a free key, paste it here once, and it
-            stays on this device. It is only ever sent to Google.
+            Optional. Without a key, Ask Gemini uses the app's shared free allowance. With your own free
+            key it uses your own limits. The key stays on this device and is only ever sent to Google.
           </p>
           <a
             href={GEMINI_KEY_URL}
@@ -348,8 +355,7 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
             >
               Save key
             </button>
-            {apiKey && (
-              <div className="flex gap-2">
+            <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => setEditingKey(false)}
@@ -369,7 +375,6 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
                   Remove key
                 </button>
               </div>
-            )}
           </form>
         </div>
       )}

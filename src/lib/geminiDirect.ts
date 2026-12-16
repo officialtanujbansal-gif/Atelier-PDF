@@ -59,32 +59,7 @@ export interface GeminiAskBody {
   history: Array<{ role: 'user' | 'assistant'; text: string }>;
 }
 
-function friendlyError(err: unknown): Error {
-  const raw = err instanceof Error ? err.message : String(err);
-  const lower = raw.toLowerCase();
-  if (
-    lower.includes('api_key_invalid') ||
-    lower.includes('api key not valid') ||
-    lower.includes('permission_denied') ||
-    lower.includes('403')
-  ) {
-    return new Error('Your Gemini API key was rejected. Check it or paste a new one with "Change key".');
-  }
-  if (lower.includes('resource_exhausted') || lower.includes('429') || lower.includes('quota')) {
-    return new Error('Gemini rate limit or quota reached on your key. Wait a moment and try again.');
-  }
-  if (lower.includes('failed to fetch') || lower.includes('networkerror')) {
-    return new Error('Could not reach Gemini. Check your internet connection.');
-  }
-  return new Error(raw || 'Unable to reach Gemini right now. Please try again.');
-}
-
-export async function streamGeminiDirect(
-  body: GeminiAskBody,
-  apiKey: string,
-  signal: AbortSignal,
-  onDelta: (text: string) => void,
-): Promise<void> {
+export function buildGeminiPrompt(body: GeminiAskBody): { fullPrompt: string; systemInstruction: string } {
   const contextSections: string[] = [];
   if (body.docName) {
     contextSections.push(
@@ -129,6 +104,37 @@ export async function streamGeminiDirect(
     'Ground your answers in the provided PDF page, section, and document text whenever available. ' +
     'Cite page numbers like [Page 3] when referencing specific passages so the reader can jump directly to them. ' +
     'Use crisp formatting with short paragraphs or bullet points and keep answers focused and practical.';
+
+  return { fullPrompt, systemInstruction };
+}
+
+export function friendlyError(err: unknown): Error {
+  const raw = err instanceof Error ? err.message : String(err);
+  const lower = raw.toLowerCase();
+  if (
+    lower.includes('api_key_invalid') ||
+    lower.includes('api key not valid') ||
+    lower.includes('permission_denied') ||
+    lower.includes('403')
+  ) {
+    return new Error('Gemini rejected the request. If you use your own key, check it or paste a new one with "Change key". Otherwise Firebase AI Logic may not be enabled for this project yet.');
+  }
+  if (lower.includes('resource_exhausted') || lower.includes('429') || lower.includes('quota')) {
+    return new Error('The free Gemini limit was reached. Wait a moment and try again, or add your own key with "Use own key".');
+  }
+  if (lower.includes('failed to fetch') || lower.includes('networkerror')) {
+    return new Error('Could not reach Gemini. Check your internet connection.');
+  }
+  return new Error(raw || 'Unable to reach Gemini right now. Please try again.');
+}
+
+export async function streamGeminiDirect(
+  body: GeminiAskBody,
+  apiKey: string,
+  signal: AbortSignal,
+  onDelta: (text: string) => void,
+): Promise<void> {
+  const { fullPrompt, systemInstruction } = buildGeminiPrompt(body);
 
   try {
     const ai = new GoogleGenAI({ apiKey });
